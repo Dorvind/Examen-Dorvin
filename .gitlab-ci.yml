@@ -26,7 +26,7 @@ test:
   image: python:3.11-alpine
   script:
     - pip install --no-cache-dir fastapi pytest httpx
-    - cd app/
+    - cd fastapi
     - python3 -m pytest
 
 # ------------------------------
