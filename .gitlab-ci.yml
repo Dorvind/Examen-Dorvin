@@ -1,26 +1,25 @@
 stages:
   - build
-  - deploy
+  - push
 
 variables:
-  DOCKER_DRIVER: overlay2
+  DOCKER_DRIVER: overlay2  # option recommandée pour dind
 
-build-and-push:
+build-image:
   stage: build
   image: docker:24.0.5
   services:
     - docker:24.0.5-dind
-  variables:
-    DOCKER_TLS_CERTDIR: "/certs"
-  before_script:
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
   script:
-    # Construire l'image avec le hash du commit
+    # Connexion au registre GitLab
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    
+    # Build de l'image avec le tag du commit
     - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
-    # Ajouter le tag latest
+    
+    # Tag latest pour toujours avoir le dernier
     - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" "$CI_REGISTRY_IMAGE:latest"
-    # Pousser les deux tags
+    
+    # Push des deux tags
     - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$CI_REGISTRY_IMAGE:latest"
-  only:
-    - main
