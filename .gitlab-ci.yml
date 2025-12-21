@@ -1,18 +1,24 @@
 variables:
+  # Kubernetes namespaces
   KUBE_NAMESPACE_DEV: dev
   KUBE_NAMESPACE_STAGING: staging
   KUBE_NAMESPACE_PROD: prod
+
+  # IPs et NodePorts
   IP_DEV: 54.170.209.138
   IP_STAGING: 54.170.209.138
   IP_PROD: 54.170.209.138
   NODEPORT_DEV: 30000
   NODEPORT_STAGING: 30001
   NODEPORT_PROD: 30002
-  DOCKER_TLS_CERTDIR: "/certs"   # obligatoire avec docker:dind
+
+  # Docker registry
+  CI_REGISTRY_IMAGE: registry.gitlab.com/exam-gitlab1/dora-examen
 
 stages:
   - test
-  - build_and_push
+  - build
+  - push
   - deploy_dev
   - deploy_staging
   - deploy_prod
@@ -30,22 +36,33 @@ test:
     - python3 -m pytest -v
 
 # ------------------------------
-# 2️⃣ Build & Push Docker Image
+# 2️⃣ Build Docker Image
 # ------------------------------
-build_and_push:
-  stage: build_and_push
+build:
+  stage: build
   image: docker:24.0.5
   services:
     - docker:24.0.5-dind
   script:
-    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - echo "Building image: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
-    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" "$CI_REGISTRY_IMAGE:latest"
+
+# ------------------------------
+# 3️⃣ Push Docker Image
+# ------------------------------
+push:
+  stage: push
+  image: docker:24.0.5
+  services:
+    - docker:24.0.5-dind
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$CI_REGISTRY_IMAGE:latest"
 
 # ------------------------------
-# 3️⃣ Deploy Dev
+# 4️⃣ Deploy Dev
 # ------------------------------
 deploy_dev:
   stage: deploy_dev
@@ -66,7 +83,7 @@ deploy_dev:
         --set service.nodeport="$NODEPORT_DEV"
 
 # ------------------------------
-# 4️⃣ Deploy Staging (manual)
+# 5️⃣ Deploy Staging (manual)
 # ------------------------------
 deploy_staging:
   stage: deploy_staging
@@ -88,7 +105,7 @@ deploy_staging:
         --set service.nodeport="$NODEPORT_STAGING"
 
 # ------------------------------
-# 5️⃣ Deploy Prod (manual)
+# 6️⃣ Deploy Prod (manual)
 # ------------------------------
 deploy_prod:
   stage: deploy_prod
@@ -110,7 +127,7 @@ deploy_prod:
         --set service.nodeport="$NODEPORT_PROD"
 
 # ------------------------------
-# 6️⃣ Check Pods
+# 7️⃣ Check Pods
 # ------------------------------
 check_pods:
   stage: check_pods
