@@ -2,7 +2,7 @@ variables:
   KUBE_NAMESPACE_DEV: dev
   KUBE_NAMESPACE_STAGING: staging
   KUBE_NAMESPACE_PROD: prod
-  IP_DEV: 54.170.209.138        # Remplacer par l'IP de ta VM
+  IP_DEV: 54.170.209.138
   IP_STAGING: 54.170.209.138
   IP_PROD: 54.170.209.138
   NODEPORT_DEV: 30000
@@ -27,7 +27,7 @@ test:
   script:
     - pip install --no-cache-dir fastapi pytest httpx
     - cd fastapi
-    - pytest test_main.py -v
+    - pytest -v --maxfail=1 --disable-warnings
 
 # ------------------------------
 # 2️⃣ Build Docker Image
