@@ -8,6 +8,8 @@ variables:
   NODEPORT_DEV: 30000
   NODEPORT_STAGING: 30001
   NODEPORT_PROD: 30002
+  DOCKER_TLS_CERTDIR: ""      # Important pour docker:dind
+  DOCKER_HOST: tcp://docker:2375
 
 stages:
   - test
@@ -27,7 +29,7 @@ test:
   script:
     - pip install --no-cache-dir fastapi pytest httpx
     - cd fastapi
-    - pytest -v --maxfail=1 --disable-warnings
+    - python3 -m pytest
 
 # ------------------------------
 # 2️⃣ Build Docker Image
@@ -36,7 +38,8 @@ build:
   stage: build
   image: docker:24.0.5
   services:
-    - docker:dind
+    - name: docker:24.0.5-dind
+      alias: docker
   script:
     - docker build -t "$CI_REGISTRY_IMAGE:latest" .
     - docker tag "$CI_REGISTRY_IMAGE:latest" "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
@@ -48,7 +51,8 @@ push:
   stage: push
   image: docker:24.0.5
   services:
-    - docker:dind
+    - name: docker:24.0.5-dind
+      alias: docker
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
