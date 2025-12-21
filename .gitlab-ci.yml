@@ -11,8 +11,7 @@ variables:
 
 stages:
   - test
-  - build
-  - push
+  - build_and_push
   - deploy_dev
   - deploy_staging
   - deploy_prod
@@ -27,44 +26,26 @@ test:
   script:
     - pip install --no-cache-dir fastapi pytest httpx
     - cd fastapi
-    - python3 -m pytest
+    - python3 -m pytest -v
 
 # ------------------------------
-# 2️⃣ Build Docker Image
+# 2️⃣ Build et Push Docker Image
 # ------------------------------
-build:
-  stage: build
+build_and_push:
+  stage: build_and_push
   image: docker:24.0.5
   services:
     - name: docker:24.0.5-dind
       alias: docker
-  script:
-    - docker info
-    - docker build -t "$CI_REGISTRY_IMAGE:latest" .
-    - docker tag "$CI_REGISTRY_IMAGE:latest" "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
-  artifacts:
-    # Pour partager l'image entre jobs, si besoin
-    paths:
-      - .
-
-# ------------------------------
-# 3️⃣ Push Docker Image
-# ------------------------------
-push:
-  stage: push
-  image: docker:24.0.5
-  services:
-    - name: docker:24.0.5-dind
-      alias: docker
-  needs:
-    - build
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build -t "$CI_REGISTRY_IMAGE:latest" .
+    - docker tag "$CI_REGISTRY_IMAGE:latest" "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$CI_REGISTRY_IMAGE:latest"
 
 # ------------------------------
-# 4️⃣ Deploy Dev
+# 3️⃣ Deploy Dev
 # ------------------------------
 deploy_dev:
   stage: deploy_dev
@@ -85,7 +66,7 @@ deploy_dev:
         --set service.nodeport="$NODEPORT_DEV"
 
 # ------------------------------
-# 5️⃣ Deploy Staging (manual)
+# 4️⃣ Deploy Staging (manual)
 # ------------------------------
 deploy_staging:
   stage: deploy_staging
@@ -107,7 +88,7 @@ deploy_staging:
         --set service.nodeport="$NODEPORT_STAGING"
 
 # ------------------------------
-# 6️⃣ Deploy Prod (manual)
+# 5️⃣ Deploy Prod (manual)
 # ------------------------------
 deploy_prod:
   stage: deploy_prod
@@ -129,7 +110,7 @@ deploy_prod:
         --set service.nodeport="$NODEPORT_PROD"
 
 # ------------------------------
-# 7️⃣ Check Pods
+# 6️⃣ Check Pods
 # ------------------------------
 check_pods:
   stage: check_pods
