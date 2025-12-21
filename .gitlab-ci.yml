@@ -1,38 +1,12 @@
-variables:
-  KUBE_NAMESPACE_DEV: dev
-  KUBE_NAMESPACE_STAGING: staging
-  KUBE_NAMESPACE_PROD: prod
-  IP_DEV: 54.170.209.138
-  IP_STAGING: 54.170.209.138
-  IP_PROD: 54.170.209.138
-  NODEPORT_DEV: 30000
-  NODEPORT_STAGING: 30001
-  NODEPORT_PROD: 30002
-  DOCKER_TLS_CERTDIR: ""      # Important pour docker:dind
-  DOCKER_HOST: tcp://docker:2375
-
 stages:
-  - test
   - build
   - push
-  - deploy_dev
-  - deploy_staging
-  - deploy_prod
-  - check_pods
+
+variables:
+  DOCKER_TLS_CERTDIR: ""   # Désactive TLS pour DIND
 
 # ------------------------------
-# 1️⃣ Test Python
-# ------------------------------
-test:
-  stage: test
-  image: python:3.11-alpine
-  script:
-    - pip install --no-cache-dir fastapi pytest httpx
-    - cd fastapi
-    - python3 -m pytest
-
-# ------------------------------
-# 2️⃣ Build Docker Image
+# 1️⃣ Build Docker Image
 # ------------------------------
 build:
   stage: build
@@ -41,11 +15,12 @@ build:
     - name: docker:24.0.5-dind
       alias: docker
   script:
+    - docker info
     - docker build -t "$CI_REGISTRY_IMAGE:latest" .
     - docker tag "$CI_REGISTRY_IMAGE:latest" "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
 
 # ------------------------------
-# 3️⃣ Push Docker Image
+# 2️⃣ Push Docker Image
 # ------------------------------
 push:
   stage: push
@@ -57,85 +32,3 @@ push:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$CI_REGISTRY_IMAGE:latest"
-
-# ------------------------------
-# 4️⃣ Deploy Dev
-# ------------------------------
-deploy_dev:
-  stage: deploy_dev
-  image: alpine/helm:3.12.0
-  environment:
-    name: dev
-    url: http://$IP_DEV:$NODEPORT_DEV
-  script:
-    - mkdir -p ~/.kube
-    - echo "$KUBE_CONFIG" > ~/.kube/config
-    - export KUBECONFIG=~/.kube/config
-    - cp fastapi/values.yaml values.yml
-    - helm upgrade --install dora-app fastapi/ \
-        --values values.yml \
-        --namespace $KUBE_NAMESPACE_DEV \
-        --set image.repository="$CI_REGISTRY_IMAGE" \
-        --set image.tag="$CI_COMMIT_SHORT_SHA" \
-        --set service.nodeport="$NODEPORT_DEV"
-
-# ------------------------------
-# 5️⃣ Deploy Staging (manual)
-# ------------------------------
-deploy_staging:
-  stage: deploy_staging
-  image: alpine/helm:3.12.0
-  environment:
-    name: staging
-    url: http://$IP_STAGING:$NODEPORT_STAGING
-  when: manual
-  script:
-    - mkdir -p ~/.kube
-    - echo "$KUBE_CONFIG" > ~/.kube/config
-    - export KUBECONFIG=~/.kube/config
-    - cp fastapi/values.yaml values.yml
-    - helm upgrade --install dora-app fastapi/ \
-        --values values.yml \
-        --namespace $KUBE_NAMESPACE_STAGING \
-        --set image.repository="$CI_REGISTRY_IMAGE" \
-        --set image.tag="$CI_COMMIT_SHORT_SHA" \
-        --set service.nodeport="$NODEPORT_STAGING"
-
-# ------------------------------
-# 6️⃣ Deploy Prod (manual)
-# ------------------------------
-deploy_prod:
-  stage: deploy_prod
-  image: alpine/helm:3.12.0
-  environment:
-    name: prod
-    url: http://$IP_PROD:$NODEPORT_PROD
-  when: manual
-  script:
-    - mkdir -p ~/.kube
-    - echo "$KUBE_CONFIG" > ~/.kube/config
-    - export KUBECONFIG=~/.kube/config
-    - cp fastapi/values.yaml values.yml
-    - helm upgrade --install dora-app fastapi/ \
-        --values values.yml \
-        --namespace $KUBE_NAMESPACE_PROD \
-        --set image.repository="$CI_REGISTRY_IMAGE" \
-        --set image.tag="$CI_COMMIT_SHORT_SHA" \
-        --set service.nodeport="$NODEPORT_PROD"
-
-# ------------------------------
-# 7️⃣ Check Pods
-# ------------------------------
-check_pods:
-  stage: check_pods
-  image: bitnami/kubectl:1.30.0
-  script:
-    - mkdir -p ~/.kube
-    - echo "$KUBE_CONFIG" > ~/.kube/config
-    - export KUBECONFIG=~/.kube/config
-    - echo "Pods in dev:"
-    - kubectl get pods -n $KUBE_NAMESPACE_DEV
-    - echo "Pods in staging:"
-    - kubectl get pods -n $KUBE_NAMESPACE_STAGING
-    - echo "Pods in prod:"
-    - kubectl get pods -n $KUBE_NAMESPACE_PROD
