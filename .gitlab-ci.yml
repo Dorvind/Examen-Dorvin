@@ -1,13 +1,16 @@
 variables:
+  # Kubernetes namespaces
   KUBE_NAMESPACE_DEV: dev
   KUBE_NAMESPACE_STAGING: staging
   KUBE_NAMESPACE_PROD: prod
-  IP_DEV: 54.170.209.138
-  IP_STAGING: 54.170.209.138
-  IP_PROD: 54.170.209.138
+
+  # NodePorts pour accéder aux services
   NODEPORT_DEV: 30000
   NODEPORT_STAGING: 30001
   NODEPORT_PROD: 30002
+
+  # Image Docker dans le GitLab Container Registry
+  IMAGE_NAME: "$CI_REGISTRY_IMAGE"
 
 stages:
   - test
@@ -18,7 +21,7 @@ stages:
   - check_pods
 
 # ------------------------------
-# 1️⃣ Test Python
+# 1️⃣ Tests Python
 # ------------------------------
 test:
   stage: test
@@ -27,9 +30,11 @@ test:
     - pip install --no-cache-dir fastapi pytest httpx
     - cd fastapi
     - python3 -m pytest -v
+  tags:
+    - docker
 
 # ------------------------------
-# 2️⃣ Build et Push Docker Image
+# 2️⃣ Build et push Docker image
 # ------------------------------
 build_and_push:
   stage: build_and_push
@@ -37,22 +42,29 @@ build_and_push:
   services:
     - name: docker:24.0.5-dind
       alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375/
+    DOCKER_TLS_CERTDIR: ""
   script:
+    # Connexion au registre GitLab
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build -t "$CI_REGISTRY_IMAGE:latest" .
-    - docker tag "$CI_REGISTRY_IMAGE:latest" "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
-    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
-    - docker push "$CI_REGISTRY_IMAGE:latest"
+    # Build et tag de l'image
+    - docker build -t "$IMAGE_NAME:latest" .
+    - docker tag "$IMAGE_NAME:latest" "$IMAGE_NAME:$CI_COMMIT_SHORT_SHA"
+    # Push des tags
+    - docker push "$IMAGE_NAME:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE_NAME:latest"
+  tags:
+    - docker
 
 # ------------------------------
-# 3️⃣ Deploy Dev
+# 3️⃣ Déploiement Dev
 # ------------------------------
 deploy_dev:
   stage: deploy_dev
   image: alpine/helm:3.12.0
   environment:
     name: dev
-    url: http://$IP_DEV:$NODEPORT_DEV
   script:
     - mkdir -p ~/.kube
     - echo "$KUBE_CONFIG" > ~/.kube/config
@@ -61,19 +73,18 @@ deploy_dev:
     - helm upgrade --install dora-app fastapi/ \
         --values values.yml \
         --namespace $KUBE_NAMESPACE_DEV \
-        --set image.repository="$CI_REGISTRY_IMAGE" \
+        --set image.repository="$IMAGE_NAME" \
         --set image.tag="$CI_COMMIT_SHORT_SHA" \
         --set service.nodeport="$NODEPORT_DEV"
 
 # ------------------------------
-# 4️⃣ Deploy Staging (manual)
+# 4️⃣ Déploiement Staging (manuel)
 # ------------------------------
 deploy_staging:
   stage: deploy_staging
   image: alpine/helm:3.12.0
   environment:
     name: staging
-    url: http://$IP_STAGING:$NODEPORT_STAGING
   when: manual
   script:
     - mkdir -p ~/.kube
@@ -83,19 +94,18 @@ deploy_staging:
     - helm upgrade --install dora-app fastapi/ \
         --values values.yml \
         --namespace $KUBE_NAMESPACE_STAGING \
-        --set image.repository="$CI_REGISTRY_IMAGE" \
+        --set image.repository="$IMAGE_NAME" \
         --set image.tag="$CI_COMMIT_SHORT_SHA" \
         --set service.nodeport="$NODEPORT_STAGING"
 
 # ------------------------------
-# 5️⃣ Deploy Prod (manual)
+# 5️⃣ Déploiement Prod (manuel)
 # ------------------------------
 deploy_prod:
   stage: deploy_prod
   image: alpine/helm:3.12.0
   environment:
     name: prod
-    url: http://$IP_PROD:$NODEPORT_PROD
   when: manual
   script:
     - mkdir -p ~/.kube
@@ -105,12 +115,12 @@ deploy_prod:
     - helm upgrade --install dora-app fastapi/ \
         --values values.yml \
         --namespace $KUBE_NAMESPACE_PROD \
-        --set image.repository="$CI_REGISTRY_IMAGE" \
+        --set image.repository="$IMAGE_NAME" \
         --set image.tag="$CI_COMMIT_SHORT_SHA" \
         --set service.nodeport="$NODEPORT_PROD"
 
 # ------------------------------
-# 6️⃣ Check Pods
+# 6️⃣ Vérification des pods
 # ------------------------------
 check_pods:
   stage: check_pods
@@ -119,9 +129,9 @@ check_pods:
     - mkdir -p ~/.kube
     - echo "$KUBE_CONFIG" > ~/.kube/config
     - export KUBECONFIG=~/.kube/config
-    - echo "Pods in dev:"
+    - echo "Pods en dev:"
     - kubectl get pods -n $KUBE_NAMESPACE_DEV
-    - echo "Pods in staging:"
+    - echo "Pods en staging:"
     - kubectl get pods -n $KUBE_NAMESPACE_STAGING
-    - echo "Pods in prod:"
+    - echo "Pods en prod:"
     - kubectl get pods -n $KUBE_NAMESPACE_PROD
