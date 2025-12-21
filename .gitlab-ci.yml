@@ -1,19 +1,14 @@
-kvariables:
-  # Docker
-  IMAGE_NAME: "$CI_REGISTRY_IMAGE"
-  DOCKER_HOST: tcp://docker:2375/
-  DOCKER_TLS_CERTDIR: ""
-
-  # Kubernetes
+variables:
   KUBE_NAMESPACE_DEV: dev
   KUBE_NAMESPACE_STAGING: staging
   KUBE_NAMESPACE_PROD: prod
-  IP_DEV: 54.170.209.138        # Remplacer par votre IP
+  IP_DEV: 54.170.209.138
   IP_STAGING: 54.170.209.138
   IP_PROD: 54.170.209.138
   NODEPORT_DEV: 30000
   NODEPORT_STAGING: 30001
   NODEPORT_PROD: 30002
+  DOCKER_TLS_CERTDIR: "/certs"   # obligatoire avec docker:dind
 
 stages:
   - test
@@ -35,23 +30,19 @@ test:
     - python3 -m pytest -v
 
 # ------------------------------
-# 2️⃣ Build + Push Docker Image
+# 2️⃣ Build & Push Docker Image
 # ------------------------------
 build_and_push:
   stage: build_and_push
   image: docker:24.0.5
   services:
-    - name: docker:24.0.5-dind
-      alias: docker
+    - docker:24.0.5-dind
   script:
-    # Login Docker
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    # Build et tag de l'image
-    - docker build -t "$IMAGE_NAME:latest" .
-    - docker tag "$IMAGE_NAME:latest" "$IMAGE_NAME:$CI_COMMIT_SHORT_SHA"
-    # Push vers GitLab Container Registry
-    - docker push "$IMAGE_NAME:$CI_COMMIT_SHORT_SHA"
-    - docker push "$IMAGE_NAME:latest"
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" "$CI_REGISTRY_IMAGE:latest"
+    - docker push "$CI_REGISTRY_IMAGE:latest"
 
 # ------------------------------
 # 3️⃣ Deploy Dev
@@ -70,7 +61,7 @@ deploy_dev:
     - helm upgrade --install dora-app fastapi/ \
         --values values.yml \
         --namespace $KUBE_NAMESPACE_DEV \
-        --set image.repository="$IMAGE_NAME" \
+        --set image.repository="$CI_REGISTRY_IMAGE" \
         --set image.tag="$CI_COMMIT_SHORT_SHA" \
         --set service.nodeport="$NODEPORT_DEV"
 
@@ -92,7 +83,7 @@ deploy_staging:
     - helm upgrade --install dora-app fastapi/ \
         --values values.yml \
         --namespace $KUBE_NAMESPACE_STAGING \
-        --set image.repository="$IMAGE_NAME" \
+        --set image.repository="$CI_REGISTRY_IMAGE" \
         --set image.tag="$CI_COMMIT_SHORT_SHA" \
         --set service.nodeport="$NODEPORT_STAGING"
 
@@ -114,7 +105,7 @@ deploy_prod:
     - helm upgrade --install dora-app fastapi/ \
         --values values.yml \
         --namespace $KUBE_NAMESPACE_PROD \
-        --set image.repository="$IMAGE_NAME" \
+        --set image.repository="$CI_REGISTRY_IMAGE" \
         --set image.tag="$CI_COMMIT_SHORT_SHA" \
         --set service.nodeport="$NODEPORT_PROD"
 
@@ -134,4 +125,3 @@ check_pods:
     - kubectl get pods -n $KUBE_NAMESPACE_STAGING
     - echo "Pods in prod:"
     - kubectl get pods -n $KUBE_NAMESPACE_PROD
-
