@@ -1,29 +1,36 @@
 stages:
   - build
+  - deploy
 
 variables:
   DOCKER_DRIVER: overlay2
-  DOCKER_TLS_CERTDIR: "/certs"  # recommandé pour docker:dind
+  DOCKER_TLS_CERTDIR: ""
 
+# ======================
+# BUILD & PUSH IMAGE
+# ======================
 build-and-push:
   stage: build
   image: docker:24.0.5
   services:
-    - name: docker:24.0.5-dind
-      command: ["--tls=false"]  # désactive TLS pour simplifier avec GitLab CI
+    - docker:24.0.5-dind
   script:
-    # Connexion au registre GitLab
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
 
-    # Construire l'image et taguer avec le commit SHA
     - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
-
-    # Vérifier que l'image a été créée
-    - docker images | grep "$CI_REGISTRY_IMAGE"
-
-    # Tag latest
     - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" "$CI_REGISTRY_IMAGE:latest"
 
-    # Pousser les deux tags
     - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$CI_REGISTRY_IMAGE:latest"
+
+# ======================
+# HELM DEPLOY / TEST
+# ======================
+helm-test:
+  stage: deploy
+  image:
+    name: alpine/helm:3.12.0
+    entrypoint: [""]
+  script:
+    - helm version
+    - helm test dora-examen
