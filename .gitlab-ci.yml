@@ -1,13 +1,12 @@
 stages:
   - build
   - deploy
+  - test
 
 variables:
   DOCKER_DRIVER: overlay2
 
-# --------------------------
-# Étape Build & Push Docker
-# --------------------------
+# Étape 1 : Build et push Docker
 build-and-push:
   stage: build
   image: docker:24.0.5
@@ -16,33 +15,28 @@ build-and-push:
   script:
     # Connexion au registre GitLab
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-
-    # Construire l'image Docker
+    
+    # Construire l'image avec le tag correspondant au commit
     - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
-
+    
     # Tag latest
     - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" "$CI_REGISTRY_IMAGE:latest"
-
+    
     # Pousser les deux tags
     - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$CI_REGISTRY_IMAGE:latest"
 
-# --------------------------
-# Étape Helm Lint & Deploy
-# --------------------------
-helm-deploy:
+# Étape 2 : Déploiement Helm
+deploy:
   stage: deploy
   image: alpine/helm:3.12.0
   script:
-    # Lint du chart Helm
-    - helm lint .
+    # Déploiement ou upgrade du chart Helm
+    - helm upgrade --install dora-examen . --wait
 
-    # Vérifier si KUBECONFIG est défini
-    - if [ -n "$KUBECONFIG" ]; then
-        echo "Déploiement Helm sur le cluster";
-        helm upgrade --install dora-examen .;
-      else
-        echo "KUBECONFIG non défini, déploiement ignoré";
-      fi
-  only:
-    - main
+# Étape 3 : Test Helm
+helm-test:
+  stage: test
+  image: alpine/helm:3.12.0
+  script:
+    - helm test dora-examen
