@@ -42,4 +42,5 @@ helm-test:
     name: alpine/helm:3.12.0
     entrypoint: [""]
   script:
+    - helm version
     - helm test dora-examen
