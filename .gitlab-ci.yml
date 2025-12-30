@@ -3,6 +3,10 @@ stages:
   - deploy
   - test
 
+variables:
+  DOCKER_DRIVER: overlay2
+
+# Étape 1 : Build et push Docker
 build-and-push:
   stage: build
   image: docker:24.0.5
@@ -15,15 +19,23 @@ build-and-push:
     - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$CI_REGISTRY_IMAGE:latest"
 
+# Étape 2 : Déploiement Helm
 deploy:
   stage: deploy
   image: alpine/helm:3.12.0
+  before_script:
+    # Crée un kubeconfig temporaire depuis la variable CI
+    - echo "$KUBECONFIG_CONTENT" > /tmp/kubeconfig
+    - export KUBECONFIG=/tmp/kubeconfig
   script:
-    - helm lint .
-    - helm template dora-examen .
+    - helm upgrade --install dora-examen . --wait
 
+# Étape 3 : Test Helm
 helm-test:
   stage: test
   image: alpine/helm:3.12.0
+  before_script:
+    - echo "$KUBECONFIG_CONTENT" > /tmp/kubeconfig
+    - export KUBECONFIG=/tmp/kubeconfig
   script:
-    - echo "Tests Helm validés (sans cluster)"
+    - helm test dora-examen
