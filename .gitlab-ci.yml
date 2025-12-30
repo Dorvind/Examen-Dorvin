@@ -5,6 +5,9 @@ stages:
 
 variables:
   DOCKER_DRIVER: overlay2
+  KUBECONFIG: /builds/$CI_PROJECT_NAMESPACE/$CI_PROJECT_NAME/tmp/kubeconfig
+  APP_PORT: 8080
+  APP_ENDPOINT: http://127.0.0.1:$APP_PORT/health  # endpoint de test FastAPI
 
 # Étape 1 : Build et push Docker
 build-and-push:
@@ -24,18 +27,33 @@ deploy:
   stage: deploy
   image: alpine/helm:3.12.0
   before_script:
-    # Crée un kubeconfig temporaire depuis la variable CI
-    - echo "$KUBECONFIG_CONTENT" > /tmp/kubeconfig
-    - export KUBECONFIG=/tmp/kubeconfig
+    - mkdir -p $(dirname $KUBECONFIG)
+    - echo "$KUBECONFIG_DATA" | base64 -d > $KUBECONFIG
   script:
+    - helm version
     - helm upgrade --install dora-examen . --wait
+    # Récupération du nom du pod FastAPI
+    - export POD_NAME=$(kubectl get pods --namespace default -l "app.kubernetes.io/name=fastapi,app.kubernetes.io/instance=dora-examen" -o jsonpath="{.items[0].metadata.name}")
+    - export CONTAINER_PORT=$(kubectl get pod --namespace default $POD_NAME -o jsonpath="{.spec.containers[0].ports[0].containerPort}")
+    # Lancer le port-forward en arrière-plan
+    - nohup kubectl --namespace default port-forward $POD_NAME $APP_PORT:$CONTAINER_PORT > /dev/null 2>&1 &
+    - echo "FastAPI is running at $APP_ENDPOINT"
+    # Attendre que l'application soit prête
+    - sleep 10
 
-# Étape 3 : Test Helm
-helm-test:
+# Étape 3 : Test HTTP FastAPI
+test-fastapi:
   stage: test
-  image: alpine/helm:3.12.0
-  before_script:
-    - echo "$KUBECONFIG_CONTENT" > /tmp/kubeconfig
-    - export KUBECONFIG=/tmp/kubeconfig
+  image: curlimages/curl:8.3.0
   script:
-    - helm test dora-examen
+    - echo "Testing FastAPI endpoint $APP_ENDPOINT"
+    - for i in {1..5}; do
+        status=$(curl -s -o /dev/null -w "%{http_code}" $APP_ENDPOINT) && echo "HTTP status: $status";
+        if [ "$status" -eq 200 ]; then
+          echo "FastAPI is healthy!";
+          exit 0;
+        fi;
+        echo "Retrying in 5 seconds...";
+        sleep 5;
+      done
+    - echo "FastAPI did not respond correctly"; exit 1
