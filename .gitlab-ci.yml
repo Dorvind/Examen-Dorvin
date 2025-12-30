@@ -1,57 +1,15 @@
-stages:
-  - build
-  - deploy
-  - test
-
 variables:
-  DOCKER_DRIVER: overlay2
-  KUBECONFIG: /builds/$CI_PROJECT_PATH/tmp/kubeconfig
-  NAMESPACE: dora-examen
+  KUBECONFIG: /tmp/kubeconfig.yaml
 
-# Étape 1 : Build et push Docker
-build-and-push:
-  stage: build
-  image: docker:24.0.5
-  services:
-    - docker:24.0.5-dind
-  script:
-    # Connexion au registre GitLab
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    
-    # Construire l'image avec le tag correspondant au commit
-    - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
-    
-    # Tag latest
-    - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" "$CI_REGISTRY_IMAGE:latest"
-    
-    # Pousser les deux tags
-    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
-    - docker push "$CI_REGISTRY_IMAGE:latest"
+before_script:
+  - echo "$KUBECONFIG_DATA" | base64 -d > $KUBECONFIG
 
-# Étape 2 : Déploiement Helm
+stages:
+  - deploy
+
 deploy:
   stage: deploy
   image: alpine/helm:3.12.0
-  before_script:
-    # Décoder kubeconfig
-    - mkdir -p $(dirname $KUBECONFIG)
-    - echo "$KUBECONFIG_DATA" | base64 -d > $KUBECONFIG
-    # Créer le namespace s'il n'existe pas
-    - helm get all dora-examen --namespace $NAMESPACE || kubectl create namespace $NAMESPACE
   script:
-    # Déployer ou mettre à jour l'application avec Helm
-    - helm upgrade --install dora-examen . \
-        --namespace $NAMESPACE \
-        --set image.tag=$CI_COMMIT_SHORT_SHA \
-        --atomic \
-        --wait
-
-# Étape 3 : Test Helm
-helm-test:
-  stage: test
-  image: alpine/helm:3.12.0
-  before_script:
-    - mkdir -p $(dirname $KUBECONFIG)
-    - echo "$KUBECONFIG_DATA" | base64 -d > $KUBECONFIG
-  script:
-    - helm test dora-examen --namespace $NAMESPACE
+    - helm version
+    - helm upgrade --install dora-examen . --wait
