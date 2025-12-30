@@ -30,6 +30,14 @@ deploy:
     name: alpine/helm:3.12.0
     entrypoint: [""]
   script:
+    # Configure kubectl to connect to the Kubernetes cluster
+    - kubectl config set-cluster my-cluster --server=$KUBERNETES_API_SERVER
+    - kubectl config set-credentials my-user --token=$KUBERNETES_TOKEN
+    - kubectl config set-context my-context --cluster=my-cluster --user=my-user
+    - kubectl config use-context my-context
+    # Test the connection to the Kubernetes cluster
+    - kubectl get nodes
+    # Deploy using Helm
     - helm version
     - helm upgrade --install dora-examen . --wait
 
