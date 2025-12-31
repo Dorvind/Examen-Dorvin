@@ -26,14 +26,18 @@ build-and-push:
 # Étape 2 : Déploiement Helm
 deploy:
   stage: deploy
-  image: alpine/helm:3.12.0
+  image: ubuntu:24.04
   tags:
     - dora
   before_script:
-    # Installer kubectl dans l’image alpine
-    - apk add --no-cache curl bash ca-certificates
+    # Installer curl, bash, kubectl et helm
+    - apt-get update -y
+    - apt-get install -y curl bash ca-certificates
     - curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
     - chmod +x kubectl && mv kubectl /usr/local/bin/
+    - curl -LO https://get.helm.sh/helm-v3.12.0-linux-amd64.tar.gz
+    - tar -zxvf helm-v3.12.0-linux-amd64.tar.gz
+    - mv linux-amd64/helm /usr/local/bin/helm
     # Créer le fichier kubeconfig depuis la variable CI/CD encodée en base64
     - echo "$KUBECONFIG_DATA" | base64 -d > $KUBECONFIG_FILE
     - export KUBECONFIG=$(pwd)/$KUBECONFIG_FILE
@@ -45,13 +49,17 @@ deploy:
 # Étape 3 : Test Helm
 helm-test:
   stage: test
-  image: alpine/helm:3.12.0
+  image: ubuntu:24.04
   tags:
     - dora
   before_script:
-    - apk add --no-cache curl bash ca-certificates
+    - apt-get update -y
+    - apt-get install -y curl bash ca-certificates
     - curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
     - chmod +x kubectl && mv kubectl /usr/local/bin/
+    - curl -LO https://get.helm.sh/helm-v3.12.0-linux-amd64.tar.gz
+    - tar -zxvf helm-v3.12.0-linux-amd64.tar.gz
+    - mv linux-amd64/helm /usr/local/bin/helm
     - export KUBECONFIG=$(pwd)/$KUBECONFIG_FILE
   script:
     - helm test dora-examen
