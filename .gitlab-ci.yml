@@ -3,40 +3,35 @@ stages:
   - deploy
   - test
 
-variables:
-  DOCKER_DRIVER: overlay2
-  KUBECONFIG_FILE: kubeconfig
-
-# Étape 1 : Build et push Docker
 build-and-push:
   stage: build
   image: docker:24.0.5
+  tags:
+    - dora
   services:
     - docker:24.0.5-dind
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
-    - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" "$CI_REGISTRY_IMAGE:latest"
     - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
-    - docker push "$CI_REGISTRY_IMAGE:latest"
 
-# Étape 2 : Déploiement Helm
 deploy:
   stage: deploy
   image: alpine/helm:3.12.0
+  tags:
+    - dora
   before_script:
-    # Créer le fichier kubeconfig depuis la variable CI/CD
-    - echo "$KUBECONFIG_DATA" | base64 -d > $KUBECONFIG_FILE
-    - export KUBECONFIG=$(pwd)/$KUBECONFIG_FILE
-    - helm version  # pour vérifier la connexion
+    - echo "$KUBECONFIG_DATA" | base64 -d > kubeconfig
+    - export KUBECONFIG=$(pwd)/kubeconfig
   script:
     - helm upgrade --install dora-examen . --wait
 
-# Étape 3 : Test Helm
 helm-test:
   stage: test
   image: alpine/helm:3.12.0
+  tags:
+    - dora
   before_script:
-    - export KUBECONFIG=$(pwd)/$KUBECONFIG_FILE
+    - export KUBECONFIG=$(pwd)/kubeconfig
   script:
     - helm test dora-examen
