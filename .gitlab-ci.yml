@@ -4,64 +4,33 @@ stages:
   - test
 
 variables:
-  DOCKER_DRIVER: overlay2
   KUBECONFIG_FILE: kubeconfig
 
-# Étape 1 : Build et push Docker
 build-and-push:
   stage: build
-  image: docker:24.0.5
   tags:
     - dora
-  services:
-    - docker:24.0.5-dind
-  before_script:
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
   script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
     - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
     - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" "$CI_REGISTRY_IMAGE:latest"
     - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker push "$CI_REGISTRY_IMAGE:latest"
 
-# Étape 2 : Déploiement Helm
 deploy:
   stage: deploy
-  image: ubuntu:24.04
   tags:
     - dora
-  before_script:
-    # Installer les dépendances nécessaires avec sudo
-    - sudo apt-get update -y
-    - sudo apt-get install -y curl bash ca-certificates tar
-    # Installer kubectl
-    - curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-    - chmod +x kubectl && sudo mv kubectl /usr/local/bin/
-    # Installer Helm
-    - curl -LO https://get.helm.sh/helm-v3.12.0-linux-amd64.tar.gz
-    - tar -zxvf helm-v3.12.0-linux-amd64.tar.gz
-    - sudo mv linux-amd64/helm /usr/local/bin/helm
-    # Préparer kubeconfig
+  script:
     - echo "$KUBECONFIG_DATA" | base64 -d > $KUBECONFIG_FILE
     - export KUBECONFIG=$(pwd)/$KUBECONFIG_FILE
-    - helm version
     - kubectl get nodes
-  script:
     - helm upgrade --install dora-examen . --wait
 
-# Étape 3 : Test Helm
 helm-test:
   stage: test
-  image: ubuntu:24.04
   tags:
     - dora
-  before_script:
-    - sudo apt-get update -y
-    - sudo apt-get install -y curl bash ca-certificates tar
-    - curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-    - chmod +x kubectl && sudo mv kubectl /usr/local/bin/
-    - curl -LO https://get.helm.sh/helm-v3.12.0-linux-amd64.tar.gz
-    - tar -zxvf helm-v3.12.0-linux-amd64.tar.gz
-    - sudo mv linux-amd64/helm /usr/local/bin/helm
-    - export KUBECONFIG=$(pwd)/$KUBECONFIG_FILE
   script:
+    - export KUBECONFIG=$(pwd)/$KUBECONFIG_FILE
     - helm test dora-examen
