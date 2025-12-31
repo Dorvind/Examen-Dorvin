@@ -30,15 +30,17 @@ deploy:
   tags:
     - dora
   before_script:
-    # Installer curl, bash, kubectl et helm
+    # Installer les dépendances nécessaires
     - apt-get update -y
-    - apt-get install -y curl bash ca-certificates
+    - apt-get install -y curl bash ca-certificates tar
+    # Installer kubectl
     - curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
     - chmod +x kubectl && mv kubectl /usr/local/bin/
+    # Installer Helm
     - curl -LO https://get.helm.sh/helm-v3.12.0-linux-amd64.tar.gz
     - tar -zxvf helm-v3.12.0-linux-amd64.tar.gz
     - mv linux-amd64/helm /usr/local/bin/helm
-    # Créer le fichier kubeconfig depuis la variable CI/CD encodée en base64
+    # Préparer kubeconfig
     - echo "$KUBECONFIG_DATA" | base64 -d > $KUBECONFIG_FILE
     - export KUBECONFIG=$(pwd)/$KUBECONFIG_FILE
     - helm version
@@ -53,8 +55,9 @@ helm-test:
   tags:
     - dora
   before_script:
+    # Installer les dépendances et outils
     - apt-get update -y
-    - apt-get install -y curl bash ca-certificates
+    - apt-get install -y curl bash ca-certificates tar
     - curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
     - chmod +x kubectl && mv kubectl /usr/local/bin/
     - curl -LO https://get.helm.sh/helm-v3.12.0-linux-amd64.tar.gz
