@@ -3,6 +3,11 @@ stages:
   - deploy
   - test
 
+variables:
+  DOCKER_DRIVER: overlay2
+  KUBECONFIG_FILE: kubeconfig
+
+# Étape 1 : Build et push Docker
 build-and-push:
   stage: build
   image: docker:24.0.5
@@ -13,25 +18,39 @@ build-and-push:
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
+    - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" "$CI_REGISTRY_IMAGE:latest"
     - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE:latest"
 
+# Étape 2 : Déploiement Helm
 deploy:
   stage: deploy
   image: alpine/helm:3.12.0
   tags:
     - dora
   before_script:
-    - echo "$KUBECONFIG_DATA" | base64 -d > kubeconfig
-    - export KUBECONFIG=$(pwd)/kubeconfig
+    # Installer kubectl (si nécessaire)
+    - apk add --no-cache curl bash ca-certificates
+    - curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+    - chmod +x kubectl && mv kubectl /usr/local/bin/
+    # Créer le fichier kubeconfig depuis la variable CI/CD encodée en base64
+    - echo "$KUBECONFIG_DATA" | base64 -d > $KUBECONFIG_FILE
+    - export KUBECONFIG=$(pwd)/$KUBECONFIG_FILE
+    - helm version
+    - kubectl get nodes
   script:
     - helm upgrade --install dora-examen . --wait
 
+# Étape 3 : Test Helm
 helm-test:
   stage: test
   image: alpine/helm:3.12.0
   tags:
     - dora
   before_script:
-    - export KUBECONFIG=$(pwd)/kubeconfig
+    - apk add --no-cache curl bash ca-certificates
+    - curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+    - chmod +x kubectl && mv kubectl /usr/local/bin/
+    - export KUBECONFIG=$(pwd)/$KUBECONFIG_FILE
   script:
     - helm test dora-examen
