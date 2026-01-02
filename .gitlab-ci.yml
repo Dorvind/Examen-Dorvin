@@ -5,9 +5,7 @@ stages:
   - push
 variables:
   KUBECONFIG_FILE: kubeconfig
-  KUBE_NAMESPACE_dev: dev
-  KUBE_NAMESPACE_staging: staging
-  KUBE_NAMESPACE_prod: prod
+  
 
 build:
   stage: build
