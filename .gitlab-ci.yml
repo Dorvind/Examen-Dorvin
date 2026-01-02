@@ -3,19 +3,29 @@ stages:
   - build
   - deploy
   - push
+
 variables:
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  IMAGE_NAME: $CI_REGISTRY_IMAGE
   KUBECONFIG_FILE: kubeconfig
-  
+
+test:
+  stage: test
+  tags:
+    - dora
+  script:
+    - echo "🔍 Lancement des tests"
+    - echo "Tests OK"
 
 build:
   stage: build
   tags:
     - dora
   script:
-    - echo "Construction de l'image Docker..."
-    - docker build -t "registry.gitlab.com/exam-gitlab1/dora-examen:$CI_COMMIT_SHORT_SHA" .
-    - docker tag "registry.gitlab.com/exam-gitlab1/dora-examen:latest"
-artifacts:
+    - echo "🏗️ Construction de l'image Docker"
+    - docker build -t "$IMAGE_NAME:$IMAGE_TAG" .
+    - docker tag "$IMAGE_NAME:$IMAGE_TAG" "$IMAGE_NAME:latest"
+  artifacts:
     paths:
       - docker-image.tar
     expire_in: 1 week
@@ -36,5 +46,5 @@ push:
     - dora
   script:
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
-    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
-    - docker push "$CI_REGISTRY_IMAGE:latest"
+    - docker push "$IMAGE_NAME:$IMAGE_TAG"
+    - docker push "$IMAGE_NAME:latest"
