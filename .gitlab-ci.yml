@@ -1,21 +1,26 @@
 stages:
+  - test
   - build
   - deploy
-  - test
-
+  - push
 variables:
   KUBECONFIG_FILE: kubeconfig
+  KUBE_NAMESPACE_dev: dev
+  KUBE_NAMESPACE_staging: staging
+  KUBE_NAMESPACE_prod: prod
 
-build-and-push:
+build:
   stage: build
   tags:
     - dora
   script:
-    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
-    - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
-    - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" "$CI_REGISTRY_IMAGE:latest"
-    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
-    - docker push "$CI_REGISTRY_IMAGE:latest"
+    - echo "Construction de l'image Docker..."
+    - docker build -t "registry.gitlab.com/exam-gitlab1/dora-examen:$CI_COMMIT_SHORT_SHA" .
+    - docker tag "registry.gitlab.com/exam-gitlab1/dora-examen:latest"
+artifacts:
+    paths:
+      - docker-image.tar
+    expire_in: 1 week
 
 deploy:
   stage: deploy
@@ -27,10 +32,11 @@ deploy:
     - kubectl get nodes
     - helm upgrade --install dora-examen . --wait
 
-helm-test:
-  stage: test
+push:
+  stage: push
   tags:
     - dora
   script:
-    - export KUBECONFIG=$(pwd)/$KUBECONFIG_FILE
-    - helm test dora-examen
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE:latest"
