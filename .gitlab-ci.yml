@@ -4,6 +4,10 @@ stages:
   - deploy
   - push
 
+default:
+  tags:
+    - shell
+
 variables:
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
   IMAGE_NAME: $CI_REGISTRY_IMAGE
@@ -11,16 +15,12 @@ variables:
 
 test:
   stage: test
-  tags:
-    - dora
   script:
     - echo "🔍 Lancement des tests"
     - echo "Tests OK"
 
 build:
   stage: build
-  tags:
-    - dora
   image: docker:24.0.2  # Docker DinD image
   services:
     - docker:24.0.2-dind
@@ -37,8 +37,6 @@ build:
 
 deploy:
   stage: deploy
-  tags:
-    - dora
   script:
     - echo "$KUBECONFIG_DATA" | base64 -d > $KUBECONFIG_FILE
     - export KUBECONFIG=$(pwd)/$KUBECONFIG_FILE
@@ -47,8 +45,6 @@ deploy:
 
 push:
   stage: push
-  tags:
-    - dora
   script:
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
     - docker push "$IMAGE_NAME:$IMAGE_TAG"
