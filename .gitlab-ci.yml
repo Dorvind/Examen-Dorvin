@@ -1,8 +1,8 @@
 stages:
   - test
   - build
-  - deploy
   - push
+  #- deploy
 
 default:
   tags:
@@ -29,13 +29,13 @@ build:
       - docker-image.tar
     expire_in: 1 week
 
-deploy:
-  stage: deploy
-  script:
-    - echo "$KUBECONFIG_DATA" | base64 -d > $KUBECONFIG_FILE
-    - export KUBECONFIG=$(pwd)/$KUBECONFIG_FILE
-    - kubectl get nodes
-    - helm upgrade --install dora-examen . --wait
+#deploy:
+ # stage: deploy
+  #script:
+   # - echo "$KUBECONFIG_DATA" | base64 -d > $KUBECONFIG_FILE
+    #- export KUBECONFIG=$(pwd)/$KUBECONFIG_FILE
+    #- kubectl get nodes
+    #- helm upgrade --install dora-examen . --wait
 
 push:
   stage: push
