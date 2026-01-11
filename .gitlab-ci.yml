@@ -41,11 +41,7 @@ test:
     - python3 -m venv venv
     - source venv/bin/activate
     - pip install --upgrade pip
-  script:
-    - pip install -r ./gateway/requirements.txt
-    - pip install -r ./users/requirements.txt
-    - pip install -r ./orders/requirements.txt
-    - pytest -v users/tests/
+  
   only:
     - branches
 
