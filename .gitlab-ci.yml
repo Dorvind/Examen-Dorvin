@@ -9,7 +9,7 @@ stages:
 
 default:
   tags:
-    - shell
+    - docker
 
 variables:
   DOCKER_IMAGE: "dorvs/dora-examen"
@@ -35,15 +35,12 @@ variables:
 
 test:
   stage: test
-  before_script:
-    - sudo apt-get update -y || apt-get update -y
-    - sudo apt-get install -y python3-venv || apt-get install -y python3-venv
-    - python3 -m venv venv
-    - source venv/bin/activate
-    - pip install --upgrade pip
-  
-  only:
-    - branches
+  image: python:3.12
+  script:
+    - pip install -r gateway/requirements.txt
+    - pip install -r users/requirements.txt
+    - pip install -r orders/requirements.txt
+    - pytest -v users/tests/
 
 # 🔧 Template pour les déploiements Kubernetes
 .deploy_template: &deploy_template
