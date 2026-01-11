@@ -36,16 +36,15 @@ variables:
 test:
   stage: test
   before_script:
+    - sudo apt-get update -y || apt-get update -y
+    - sudo apt-get install -y python3-venv || apt-get install -y python3-venv
     - python3 -m venv venv
     - source venv/bin/activate
     - pip install --upgrade pip
   script:
-    - echo "Installation des dépendances..."
     - pip install -r ./gateway/requirements.txt
     - pip install -r ./users/requirements.txt
     - pip install -r ./orders/requirements.txt
-    - export PYTHONPATH=$PYTHONPATH:$(pwd)
-    - echo "Exécution des tests unitaires avec pytest..."
     - pytest -v users/tests/
   only:
     - branches
