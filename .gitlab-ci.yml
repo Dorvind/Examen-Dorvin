@@ -9,7 +9,7 @@ stages:
 
 default:
   tags:
-    - docker
+    - shell
 
 variables:
   DOCKER_IMAGE: "dorvs/dora-examen"
