@@ -2,9 +2,9 @@ stages:
   - test
   - build
   - push
-  - deploy_dev 
+  - deploy_dev
   - deploy_qa
-  - deploy_stading
+  - deploy_staging
   - deploy_prod
 
 default:
@@ -12,17 +12,20 @@ default:
     - shell
 
 variables:
-  DOCKER_IMAGE: "dorvs/dora-examen 
+  DOCKER_IMAGE: "dorvs/dora-examen"
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
   IMAGE_NAME: $CI_REGISTRY_IMAGE
+
   KUBE_NAMESPACE_dev: dev
   KUBE_NAMESPACE_staging: staging
   KUBE_NAMESPACE_prod: prod
   KUBE_NAMESPACE_qa: qa
-  IP_DEV: 54.220.94.223
-  IP_STAGING: 54.220.94.223
-  IP_PROD: 54.220.94.223
-  IP_QA: 54.220.94.223
+
+  IP_DEV: 54.229.59.162
+  IP_STAGING: 54.229.59.162
+  IP_PROD: 54.229.59.162
+  IP_QA: 54.229.59.162
+
   NODEPORT_DEV: 30000
   NODEPORT_STAGING: 30001
   NODEPORT_PROD: 30002
@@ -32,9 +35,31 @@ variables:
 
 test:
   stage: test
+  image: python:3.7.7
+  before_script:
+    - python3 -m pip install --upgrade pip
   script:
-    - echo "🔍 Lancement des tests"
-    - echo "Tests OK"
+    - echo "Installation des dépendances..."
+    - pip3 install -r ./gateway/requirements.txt
+    - pip3 install -r ./users/requirements.txt
+    - pip3 install -r ./orders/requirements.txt
+    - export PYTHONPATH=$PYTHONPATH:$(pwd)
+    - echo "Exécution des tests unitaires avec pytest..."
+    - python3 -m pytest -v users/tests/
+  only:
+    - branches
+
+# 🔧 Template pour les déploiements Kubernetes
+.deploy_template: &deploy_template
+  image: dtzar/helm-kubectl:3.14.0
+  before_script:
+    - echo "$KUBECONFIG_B64" | base64 -d > kubeconfig
+    - export KUBECONFIG=$CI_PROJECT_DIR/kubeconfig
+    - kubectl config use-context default
+    - kubectl config view
+  script:
+    - echo "Contexte actif :"
+    - kubectl config current-context
 
 build:
   stage: build
@@ -46,69 +71,79 @@ build:
       - docker-image.tar
     expire_in: 1 week
 
-    deploy_dev:
-  stage: deploy_dev
-  <<: *deploy_template
-  variables:
-    KUBE_NAMESPACE: "dev"
-  script:
-    - echo "Déploiement de l'application dans l'environnement dev..."
-    - helm upgrade --install dora-examen ./helm-charts --set image.repository=$DOCKER_IMAGE --set image.tag=$IMAGE_TAG --set service.nodePort=$NODEPORT_DEV
-  only:
-    - branches
-  environment:
-    name: dev
-    url: "http://$IP_DEV:$NODEPORT_DEV"
-
-# Stage: Deploy to QA
-deploy_qa:
-  stage: deploy_qa
-  <<: *deploy_template
-  variables:
-    KUBE_NAMESPACE: "qa"
-  script:
-    - echo "Déploiement de l'application dans l'environnement QA..."
-    - helm upgrade --install dora-examen ./helm-charts --set image.repository=$DOCKER_IMAGE --set image.tag=$IMAGE_TAG --set service.nodePort=$NODEPORT_QA
-  only:
-    - branches
-  environment:
-    name: qa
-    url: "http://$IP_QA:$NODEPORT_QA"
-
-# Stage: Deploy to Staging
-deploy_staging:
-  stage: deploy_staging
-  <<: *deploy_template
-  variables:
-    KUBE_NAMESPACE: "staging"
-  script:
-    - echo "Déploiement de l'application dans l'environnement staging..."
-    - helm upgrade --install dora-examen ./helm-charts --set image.repository=$DOCKER_IMAGE --set image.tag=$IMAGE_TAG --set service.nodePort=$NODEPORT_STAGING
-  only:
-    - branches
-  environment:
-    name: staging
-    url: "http://$IP_STAGING:$NODEPORT_STAGING"
-
-# Stage: Deploy to Production
-deploy_prod:
-  stage: deploy_prod
-  <<: *deploy_template
-  variables:
-    KUBE_NAMESPACE: "prod"
-  script:
-    - echo "Déploiement de l'application dans l'environnement production..."
-    - helm upgrade --install dora-examen ./helm-charts --set image.repository=$DOCKER_IMAGE --set image.tag=$IMAGE_TAG --set service.nodePort=$NODEPORT_PROD
-  only:
-    - main
-  when: manual
-  environment:
-    name: production
-    url: "http://$IP_PROD:$NODEPORT_PROD"
-
 push:
   stage: push
   script:
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
     - docker push "$IMAGE_NAME:$IMAGE_TAG"
     - docker push "$IMAGE_NAME:latest"
+
+deploy_dev:
+  stage: deploy_dev
+  <<: *deploy_template
+  variables:
+    KUBE_NAMESPACE: "dev"
+  script:
+    - echo "Déploiement DEV…"
+    - helm upgrade --install dora-examen ./helm-charts \
+        --set image.repository=$DOCKER_IMAGE \
+        --set image.tag=$IMAGE_TAG \
+        --set service.nodePort=$NODEPORT_DEV
+  environment:
+    name: dev
+    url: "http://$IP_DEV:$NODEPORT_DEV"
+  only:
+    - branches
+
+deploy_qa:
+  stage: deploy_qa
+  <<: *deploy_template
+  variables:
+    KUBE_NAMESPACE: "qa"
+  script:
+    - echo "Déploiement QA…"
+    - helm upgrade --install dora-examen ./helm-charts \
+        --set image.repository=$DOCKER_IMAGE \
+        --set image.tag=$IMAGE_TAG \
+        --set service.nodePort=$NODEPORT_QA
+  environment:
+    name: qa
+    url: "http://$IP_QA:$NODEPORT_QA"
+  only:
+    - branches
+
+deploy_staging:
+  stage: deploy_staging
+  <<: *deploy_template
+  variables:
+    KUBE_NAMESPACE: "staging"
+  script:
+    - echo "Déploiement STAGING…"
+    - helm upgrade --install dora-examen ./helm-charts \
+        --set image.repository=$DOCKER_IMAGE \
+        --set image.tag=$IMAGE_TAG \
+        --set service.nodePort=$NODEPORT_STAGING
+  environment:
+    name: staging
+    url: "http://$IP_STAGING:$NODEPORT_STAGING"
+  only:
+    - branches
+
+deploy_prod:
+  stage: deploy_prod
+  <<: *deploy_template
+  variables:
+    KUBE_NAMESPACE: "prod"
+  script:
+    - echo "Déploiement PROD…"
+    - helm upgrade --install dora-examen ./helm-charts \
+        --set image.repository=$DOCKER_IMAGE \
+        --set image.tag=$IMAGE_TAG \
+        --set service.nodePort=$NODEPORT_PROD
+  environment:
+    name: production
+    url: "http://$IP_PROD:$NODEPORT_PROD"
+  only:
+    - main
+  when: manual
+
