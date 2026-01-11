@@ -35,17 +35,18 @@ variables:
 
 test:
   stage: test
-  image: python:3.7.7
   before_script:
-    - python3 -m pip install --upgrade pip
+    - python3 -m venv venv
+    - source venv/bin/activate
+    - pip install --upgrade pip
   script:
     - echo "Installation des dépendances..."
-    - pip3 install -r ./gateway/requirements.txt
-    - pip3 install -r ./users/requirements.txt
-    - pip3 install -r ./orders/requirements.txt
+    - pip install -r ./gateway/requirements.txt
+    - pip install -r ./users/requirements.txt
+    - pip install -r ./orders/requirements.txt
     - export PYTHONPATH=$PYTHONPATH:$(pwd)
     - echo "Exécution des tests unitaires avec pytest..."
-    - python3 -m pytest -v users/tests/
+    - pytest -v users/tests/
   only:
     - branches
 
