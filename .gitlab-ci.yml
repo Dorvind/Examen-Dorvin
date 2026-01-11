@@ -37,7 +37,7 @@ test:
   stage: test
   script:
     - echo "Début du job de test simple…"
-    - echo "Répertoire courant: $(pwd)"
+    - echo "Répertoire courant:$(pwd)"
     - echo "Liste des fichiers dans le dépôt :"
     - ls
     - echo "Test simple terminé ✅"
