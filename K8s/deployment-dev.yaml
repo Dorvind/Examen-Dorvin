@@ -28,7 +28,7 @@ spec:
     spec:
       containers:
         - name: dora-app
-          image: dorvs/dora-examen:localtest
+          image: dorvs/dora-examen:{{ .Values.image.tag }}  # dynamique via Helm
           ports:
             - containerPort: 80
           envFrom:
@@ -47,5 +47,5 @@ spec:
     - protocol: TCP
       port: 80
       targetPort: 80
-      nodePort: 30000
+      nodePort: {{ .Values.service.nodePort }}  # dynamique via Helm
   type: NodePort
