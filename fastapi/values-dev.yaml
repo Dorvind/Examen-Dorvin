@@ -1,0 +1,18 @@
+replicaCount: 1
+
+image:
+  repository: dorvs/dora-examen
+
+ingress:
+  host: app.dev.mon-examen.com
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 150m
+    memory: 128Mi
+
+env:
+  name: dev
