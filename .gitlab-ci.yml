@@ -7,6 +7,7 @@ stages:
   - deploy_staging
   - deploy_prod
 
+
 default:
   tags:
     - shell
