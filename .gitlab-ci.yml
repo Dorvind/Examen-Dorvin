@@ -79,7 +79,7 @@ deploy_dev:
   variables:
     KUBE_NAMESPACE: "dev"
   script:
-    - echo "Déploiement DEV…"
+    - echo "Déploiement de l'application dans l'environnement dev..."
     - helm upgrade --install dora-examen ./helm-charts --set image.repository=$DOCKER_IMAGE --set image.tag=$IMAGE_TAG --set service.nodePort=$NODEPORT_DEV
 
   environment:
