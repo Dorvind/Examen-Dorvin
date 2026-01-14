@@ -53,7 +53,7 @@ test:
     - echo "$KUBECONFIG_B64" | base64 -d > ~/.kube/config
     - chmod 600 ~/.kube/config
     - export KUBECONFIG=~/.kube/config
-    - kubectl version --short
+    - kubectl version
     - kubectl config current-context
     
   script:
