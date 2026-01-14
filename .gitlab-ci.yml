@@ -49,9 +49,13 @@ test:
 .deploy_template: &deploy_template
   image: dtzar/helm-kubectl:3.14.0
   before_script:
-    - echo "$KUBECONFIG_B64" | base64 -d > kubeconfig
-    - export KUBECONFIG=$CI_PROJECT_DIR/kubeconfig
-    - kubectl config view
+    - mkdir -p ~/.kube
+    - echo "$KUBECONFIG_B64" | base64 -d > ~/.kube/config
+    - chmod 600 ~/.kube/config
+    - export KUBECONFIG=~/.kube/config
+    - kubectl version --short
+    - kubectl config current-context
+    
   script:
     - echo "Contexte actif :"
     - kubectl config current-context
@@ -79,8 +83,15 @@ deploy_dev:
   variables:
     KUBE_NAMESPACE: "dev"
   script:
-    - echo "Déploiement de l'application dans l'environnement dev..."
-    - helm upgrade --install dora-examen ./helm-charts --set image.repository=$DOCKER_IMAGE --set image.tag=$IMAGE_TAG --set service.nodePort=$NODEPORT_DEV
+    - echo "Déploiement DEV..."
+    - helm upgrade --install dora-examen ./helm-charts \
+        --namespace $KUBE_NAMESPACE \
+        --create-namespace \
+        --set image.repository=$DOCKER_IMAGE \
+        --set image.tag=$IMAGE_TAG \
+        --set service.nodePort=$NODEPORT_DEV
+    #- echo "Déploiement de l'application dans l'environnement dev..."
+    #- helm upgrade --install dora-examen ./helm-charts --set image.repository=$DOCKER_IMAGE --set image.tag=$IMAGE_TAG --set service.nodePort=$NODEPORT_DEV
 
   environment:
     name: dev
