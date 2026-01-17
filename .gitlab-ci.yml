@@ -10,7 +10,7 @@ stages:
 
 default:
   tags:
-    - runner-exam
+    - shell
 
 variables:
   DOCKER_IMAGE: "dorvs/dora-examen"
