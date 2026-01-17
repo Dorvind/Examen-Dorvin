@@ -10,7 +10,7 @@ stages:
 
 default:
   tags:
-    - shell
+    - runner-exam
 
 variables:
   DOCKER_IMAGE: "dorvs/dora-examen"
@@ -22,10 +22,10 @@ variables:
   KUBE_NAMESPACE_prod: prod
   KUBE_NAMESPACE_qa: qa
 
-  IP_DEV: 54.75.16.129
-  IP_STAGING: 54.75.16.129
-  IP_PROD: 54.75.16.129
-  IP_QA: 54.75.16.129
+  IP_DEV: 34.248.190.104
+  IP_STAGING: 34.248.190.104
+  IP_PROD: 34.248.190.104
+  IP_QA: 34.248.190.104
 
   NODEPORT_DEV: 30000
   NODEPORT_STAGING: 30001
