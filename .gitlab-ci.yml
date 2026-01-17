@@ -90,6 +90,7 @@ deploy_dev:
         --set image.repository=$DOCKER_IMAGE \
         --set image.tag=$IMAGE_TAG \
         --set service.nodePort=$NODEPORT_DEV
+    - kubectl rollout status deployment/dora-examen -n $KUBE_NAMESPACE
     #- echo "Déploiement de l'application dans l'environnement dev..."
     #- helm upgrade --install dora-examen ./helm-charts --set image.repository=$DOCKER_IMAGE --set image.tag=$IMAGE_TAG --set service.nodePort=$NODEPORT_DEV
 
@@ -110,6 +111,9 @@ deploy_qa:
         --set image.repository=$DOCKER_IMAGE \
         --set image.tag=$IMAGE_TAG \
         --set service.nodePort=$NODEPORT_QA
+        --namespace $KUBE_NAMESPACE \
+        --create-namespace \
+    - kubectl rollout status deployment/dora-examen -n $KUBE_NAMESPACE
   environment:
     name: qa
     url: "http://$IP_QA:$NODEPORT_QA"
@@ -127,6 +131,9 @@ deploy_staging:
         --set image.repository=$DOCKER_IMAGE \
         --set image.tag=$IMAGE_TAG \
         --set service.nodePort=$NODEPORT_STAGING
+        --namespace $KUBE_NAMESPACE \
+        --create-namespace \
+    - kubectl rollout status deployment/dora-examen -n $KUBE_NAMESPACE
   environment:
     name: staging
     url: "http://$IP_STAGING:$NODEPORT_STAGING"
@@ -144,6 +151,9 @@ deploy_prod:
         --set image.repository=$DOCKER_IMAGE \
         --set image.tag=$IMAGE_TAG \
         --set service.nodePort=$NODEPORT_PROD
+        --namespace $KUBE_NAMESPACE \
+        --create-namespace \
+    - kubectl rollout status deployment/dora-examen -n $KUBE_NAMESPACE
   environment:
     name: production
     url: "http://$IP_PROD:$NODEPORT_PROD"
