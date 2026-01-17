@@ -81,22 +81,12 @@ deploy_dev:
   stage: deploy_dev
   <<: *deploy_template
   variables:
-    KUBE_NAMESPACE: "dev"
+    KUBE_NAMESPACE: dev
   script:
-    - echo "Déploiement DEV..."
-    - helm upgrade --install dora-examen ./helm-charts \
-        --namespace $KUBE_NAMESPACE \
-        --create-namespace \
-        --set image.repository=$DOCKER_IMAGE \
-        --set image.tag=$IMAGE_TAG \
-        --set service.nodePort=$NODEPORT_DEV
-    - kubectl rollout status deployment/dora-examen -n $KUBE_NAMESPACE
-    #- echo "Déploiement de l'application dans l'environnement dev..."
-    #- helm upgrade --install dora-examen ./helm-charts --set image.repository=$DOCKER_IMAGE --set image.tag=$IMAGE_TAG --set service.nodePort=$NODEPORT_DEV
-
+    - helm upgrade --install dora-examen ./helm-charts --namespace dev --create-namespace --set image.repository=$DOCKER_IMAGE --set image.tag=$IMAGE_TAG --set service.nodePort=$NODEPORT_DEV
+    - kubectl rollout status deployment/dora-examen -n dev
   environment:
     name: dev
-    url: "http://$IP_DEV:$NODEPORT_DEV"
   only:
     - branches
 
