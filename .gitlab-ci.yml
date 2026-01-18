@@ -83,8 +83,13 @@ deploy_dev:
   variables:
     KUBE_NAMESPACE: dev
   script:
-    - helm upgrade --install dora-examen ./helm-charts --namespace dev --create-namespace --set image.repository=$DOCKER_IMAGE --set image.tag=$IMAGE_TAG --set service.nodePort=$NODEPORT_DEV
-    - kubectl rollout status deployment/dora-examen -n dev
+    - helm upgrade --install dora-examen ./fastapi \
+        --namespace $KUBE_NAMESPACE \
+        --create-namespace \
+        -f fastapi/values-dev.yaml \
+        --set image.repository=$DOCKER_IMAGE \
+        --set image.tag=$IMAGE_TAG
+    - kubectl rollout status deployment/dora-examen-fastapi -n $KUBE_NAMESPACE
   environment:
     name: dev
   only:
@@ -94,19 +99,17 @@ deploy_qa:
   stage: deploy_qa
   <<: *deploy_template
   variables:
-    KUBE_NAMESPACE: "qa"
+    KUBE_NAMESPACE: qa
   script:
-    - echo "Déploiement QA…"
-    - helm upgrade --install dora-examen ./helm-charts \
-        --set image.repository=$DOCKER_IMAGE \
-        --set image.tag=$IMAGE_TAG \
-        --set service.nodePort=$NODEPORT_QA
+    - helm upgrade --install dora-examen ./fastapi \
         --namespace $KUBE_NAMESPACE \
         --create-namespace \
-    - kubectl rollout status deployment/dora-examen -n $KUBE_NAMESPACE
+        -f fastapi/values-qa.yaml \
+        --set image.repository=$DOCKER_IMAGE \
+        --set image.tag=$IMAGE_TAG
+    - kubectl rollout status deployment/dora-examen-fastapi -n $KUBE_NAMESPACE
   environment:
     name: qa
-    url: "http://$IP_QA:$NODEPORT_QA"
   only:
     - branches
 
@@ -117,7 +120,7 @@ deploy_staging:
     KUBE_NAMESPACE: "staging"
   script:
     - echo "Déploiement STAGING…"
-    - helm upgrade --install dora-examen ./helm-charts \
+    - helm upgrade --install dora-examen ./fastapi \
         --set image.repository=$DOCKER_IMAGE \
         --set image.tag=$IMAGE_TAG \
         --set service.nodePort=$NODEPORT_STAGING
@@ -137,7 +140,7 @@ deploy_prod:
     KUBE_NAMESPACE: "prod"
   script:
     - echo "Déploiement PROD…"
-    - helm upgrade --install dora-examen ./helm-charts \
+    - helm upgrade --install dora-examen ./fastapi \
         --set image.repository=$DOCKER_IMAGE \
         --set image.tag=$IMAGE_TAG \
         --set service.nodePort=$NODEPORT_PROD
@@ -150,4 +153,3 @@ deploy_prod:
   only:
     - main
   when: manual
-
