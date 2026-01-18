@@ -7,7 +7,6 @@ stages:
   - deploy_staging
   - deploy_prod
 
-
 default:
   tags:
     - shell
@@ -15,37 +14,46 @@ default:
 variables:
   DOCKER_IMAGE: "dorvs/dora-examen"
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
-  IMAGE_NAME: $CI_REGISTRY_IMAGE
 
   KUBE_NAMESPACE_dev: dev
+  KUBE_NAMESPACE_qa: qa
   KUBE_NAMESPACE_staging: staging
   KUBE_NAMESPACE_prod: prod
-  KUBE_NAMESPACE_qa: qa
 
-  IP_DEV: 34.248.190.104
-  IP_STAGING: 34.248.190.104
-  IP_PROD: 34.248.190.104
-  IP_QA: 34.248.190.104
-
-  NODEPORT_DEV: 30000
-  NODEPORT_STAGING: 30001
-  NODEPORT_PROD: 30002
-  NODEPORT_QA: 30003
-
-  KUBECONFIG_FILE: kubeconfig
-
+# ----------------------
+# Job de test
+# ----------------------
 test:
   stage: test
   script:
-    - echo "Début du job de test simple…"
-    - echo "Répertoire courant:$(pwd)"
-    - echo "Liste des fichiers dans le dépôt :"
+    - echo "Début du job de test..."
     - ls
-    - echo "Test simple terminé ✅"
+    - echo "Test terminé ✅"
   only:
     - branches
 
-# 🔧 Template pour les déploiements Kubernetes
+# ----------------------
+# Build Docker
+# ----------------------
+build:
+  stage: build
+  script:
+    - docker build -t "$DOCKER_IMAGE:$IMAGE_TAG" ./fastapi
+    - docker tag "$DOCKER_IMAGE:$IMAGE_TAG" "$DOCKER_IMAGE:latest"
+
+# ----------------------
+# Push Docker
+# ----------------------
+push:
+  stage: push
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin
+    - docker push "$DOCKER_IMAGE:$IMAGE_TAG"
+    - docker push "$DOCKER_IMAGE:latest"
+
+# ----------------------
+# Template Helm/K8s
+# ----------------------
 .deploy_template: &deploy_template
   image: dtzar/helm-kubectl:3.14.0
   before_script:
@@ -55,28 +63,12 @@ test:
     - export KUBECONFIG=~/.kube/config
     - kubectl version
     - kubectl config current-context
-    
   script:
-    - echo "Contexte actif :"
-    - kubectl config current-context
+    - echo "Déploiement namespace : $KUBE_NAMESPACE"
 
-build:
-  stage: build
-  script:
-    - docker build -t "$IMAGE_NAME:$IMAGE_TAG" .
-    - docker tag "$IMAGE_NAME:$IMAGE_TAG" "$IMAGE_NAME:latest"
-  artifacts:
-    paths:
-      - docker-image.tar
-    expire_in: 1 week
-
-push:
-  stage: push
-  script:
-    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
-    - docker push "$IMAGE_NAME:$IMAGE_TAG"
-    - docker push "$IMAGE_NAME:latest"
-
+# ----------------------
+# Déploiements par environnement
+# ----------------------
 deploy_dev:
   stage: deploy_dev
   <<: *deploy_template
@@ -117,19 +109,17 @@ deploy_staging:
   stage: deploy_staging
   <<: *deploy_template
   variables:
-    KUBE_NAMESPACE: "staging"
+    KUBE_NAMESPACE: staging
   script:
-    - echo "Déploiement STAGING…"
     - helm upgrade --install dora-examen ./fastapi \
-        --set image.repository=$DOCKER_IMAGE \
-        --set image.tag=$IMAGE_TAG \
-        --set service.nodePort=$NODEPORT_STAGING
         --namespace $KUBE_NAMESPACE \
         --create-namespace \
-    - kubectl rollout status deployment/dora-examen -n $KUBE_NAMESPACE
+        -f fastapi/values-staging.yaml \
+        --set image.repository=$DOCKER_IMAGE \
+        --set image.tag=$IMAGE_TAG
+    - kubectl rollout status deployment/dora-examen-fastapi -n $KUBE_NAMESPACE
   environment:
     name: staging
-    url: "http://$IP_STAGING:$NODEPORT_STAGING"
   only:
     - branches
 
@@ -137,19 +127,17 @@ deploy_prod:
   stage: deploy_prod
   <<: *deploy_template
   variables:
-    KUBE_NAMESPACE: "prod"
+    KUBE_NAMESPACE: prod
   script:
-    - echo "Déploiement PROD…"
     - helm upgrade --install dora-examen ./fastapi \
-        --set image.repository=$DOCKER_IMAGE \
-        --set image.tag=$IMAGE_TAG \
-        --set service.nodePort=$NODEPORT_PROD
         --namespace $KUBE_NAMESPACE \
         --create-namespace \
-    - kubectl rollout status deployment/dora-examen -n $KUBE_NAMESPACE
+        -f fastapi/values-prod.yaml \
+        --set image.repository=$DOCKER_IMAGE \
+        --set image.tag=$IMAGE_TAG
+    - kubectl rollout status deployment/dora-examen-fastapi -n $KUBE_NAMESPACE
   environment:
     name: production
-    url: "http://$IP_PROD:$NODEPORT_PROD"
   only:
     - main
   when: manual
