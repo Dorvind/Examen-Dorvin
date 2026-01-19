@@ -79,7 +79,8 @@ deploy_dev:
   variables:
     KUBE_NAMESPACE: dev
   script:
-    - helm upgrade --install dora-examen ./fastapi \
+    - |
+      helm upgrade --install dora-examen ./fastapi \
         --namespace $KUBE_NAMESPACE \
         --create-namespace \
         -f fastapi/values-dev.yaml \
@@ -116,7 +117,8 @@ deploy_staging:
   variables:
     KUBE_NAMESPACE: staging
   script:
-    - helm upgrade --install dora-examen ./fastapi \
+    - |
+      helm upgrade --install dora-examen ./fastapi \
         --namespace $KUBE_NAMESPACE \
         --create-namespace \
         -f fastapi/values-staging.yaml \
@@ -134,7 +136,8 @@ deploy_prod:
   variables:
     KUBE_NAMESPACE: prod
   script:
-    - helm upgrade --install dora-examen ./fastapi \
+    - |
+      helm upgrade --install dora-examen ./fastapi \
         --namespace $KUBE_NAMESPACE \
         --create-namespace \
         -f fastapi/values-prod.yaml \
