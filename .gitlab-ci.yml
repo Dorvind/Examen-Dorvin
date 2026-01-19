@@ -71,7 +71,7 @@ push:
 # ----------------------
 deploy_dev:
   stage: deploy_dev
-  <<: *deploy_template
+ # <<: *deploy_template
   variables:
     KUBE_NAMESPACE: dev
   script:
@@ -89,7 +89,7 @@ deploy_dev:
 
 deploy_qa:
   stage: deploy_qa
-  <<: *deploy_template
+  #<<: *deploy_template
   variables:
     KUBE_NAMESPACE: qa
   script:
@@ -107,7 +107,7 @@ deploy_qa:
 
 deploy_staging:
   stage: deploy_staging
-  <<: *deploy_template
+  #<<: *deploy_template
   variables:
     KUBE_NAMESPACE: staging
   script:
@@ -125,7 +125,7 @@ deploy_staging:
 
 deploy_prod:
   stage: deploy_prod
-  <<: *deploy_template
+  #<<: *deploy_template
   variables:
     KUBE_NAMESPACE: prod
   script:
