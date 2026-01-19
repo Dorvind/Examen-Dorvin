@@ -97,7 +97,8 @@ deploy_qa:
   variables:
     KUBE_NAMESPACE: qa
   script:
-    - helm upgrade --install dora-examen ./fastapi \
+    - |
+      helm upgrade --install dora-examen ./fastapi \
         --namespace $KUBE_NAMESPACE \
         --create-namespace \
         -f fastapi/values-qa.yaml \
