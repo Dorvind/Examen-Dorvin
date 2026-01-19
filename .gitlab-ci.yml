@@ -38,7 +38,7 @@ test:
 build:
   stage: build
   script:
-    - docker build -t "$DOCKER_IMAGE:$IMAGE_TAG" ./fastapi
+    - docker build -t "$DOCKER_IMAGE:$IMAGE_TAG" ./dora-examen
     - docker tag "$DOCKER_IMAGE:$IMAGE_TAG" "$DOCKER_IMAGE:latest"
 
 # ----------------------
