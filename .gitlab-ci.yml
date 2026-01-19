@@ -54,17 +54,17 @@ push:
 # ----------------------
 # Template Helm/K8s
 # ----------------------
-.deploy_template: &deploy_template
-  image: dtzar/helm-kubectl:3.14.0
-  before_script:
-    - mkdir -p ~/.kube
-    - echo "$KUBECONFIG_B64" | base64 -d > ~/.kube/config
-    - chmod 600 ~/.kube/config
-    - export KUBECONFIG=~/.kube/config
-    - kubectl version
-    - kubectl config current-context
-  script:
-    - echo "Déploiement namespace : $KUBE_NAMESPACE"
+#.deploy_template: &deploy_template
+ # image: dtzar/helm-kubectl:3.14.0
+  #before_script:
+   # - mkdir -p ~/.kube
+    #- echo "$KUBECONFIG_B64" | base64 -d > ~/.kube/config
+    #- chmod 600 ~/.kube/config
+    #- export KUBECONFIG=~/.kube/config
+    #- kubectl version
+    #- kubectl config current-context
+ # script:
+   # - echo "Déploiement namespace : $KUBE_NAMESPACE"
 
 # ----------------------
 # Déploiements par environnement
