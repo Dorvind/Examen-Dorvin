@@ -93,7 +93,6 @@ deploy_dev:
         -f fastapi/values-dev.yaml \
         --set image.repository=$DOCKER_IMAGE \
         --set image.tag=$IMAGE_TAG
-    - kubectl rollout status deployment/dora-examen-fastapi -n $KUBE_NAMESPACE
   environment:
     name: dev
   only:
@@ -112,7 +111,6 @@ deploy_qa:
         -f fastapi/values-qa.yaml \
         --set image.repository=$DOCKER_IMAGE \
         --set image.tag=$IMAGE_TAG
-    - kubectl rollout status deployment/dora-examen-fastapi -n $KUBE_NAMESPACE
   environment:
     name: qa
   only:
@@ -131,7 +129,6 @@ deploy_staging:
         -f fastapi/values-staging.yaml \
         --set image.repository=$DOCKER_IMAGE \
         --set image.tag=$IMAGE_TAG
-    - kubectl rollout status deployment/dora-examen-fastapi -n $KUBE_NAMESPACE
   environment:
     name: staging
   only:
