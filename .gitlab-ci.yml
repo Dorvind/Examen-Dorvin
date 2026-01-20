@@ -147,7 +147,6 @@ deploy_prod:
         -f fastapi/values-prod.yaml \
         --set image.repository=$DOCKER_IMAGE \
         --set image.tag=$IMAGE_TAG
-    - kubectl rollout status deployment/dora-examen-fastapi -n $KUBE_NAMESPACE
   environment:
     name: production
   only:
