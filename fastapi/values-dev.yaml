@@ -2,9 +2,10 @@ replicaCount: 1
 
 image:
   repository: dorvs/dora-examen
+  tag: latest  
 
 ingress:
-  host: app.dev.mon-examen.com
+  host: dora-examen-dev.examen.com
 
 resources:
   requests:
@@ -13,6 +14,3 @@ resources:
   limits:
     cpu: 150m
     memory: 128Mi
-
-env:
-  name: dev
